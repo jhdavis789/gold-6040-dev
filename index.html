@@ -28,6 +28,7 @@ canvas{max-height:430px}
  <div class="ctl"><label>Indexation</label><select id="idx"><option value="cpi" selected>CPI-linked</option><option value="none">Fixed $ (no indexing)</option></select></div>
  <div class="ctl"><label>Spread added to CPI (%/yr)</label><input id="spread" type="number" value="0" min="-3" max="6" step="0.25"></div>
  <div class="ctl"><label>Horizon (years)</label><input id="yrs" type="number" value="20" min="1" max="40" step="1"></div>
+ <div class="ctl"><label>&nbsp;</label><button id="dlcsv" style="padding:6px 14px;border:1px solid var(--teal);border-radius:5px;background:#fff;color:var(--teal);font-size:13px;font-weight:600;cursor:pointer">Download CSV</button></div>
  <div class="ctl"><label>Chart variable</label><select id="metric">
    <option value="end" selected>Ending balance ($)</option>
    <option value="endreal">Ending balance (start-month real $)</option>
@@ -104,7 +105,7 @@ function irr(cw,endbal,H){
 function q(arr,p){const a=[...arr].sort((x,y)=>x-y);const i=(a.length-1)*p;const l=Math.floor(i);return a[l]+(a[l+1]!==undefined?(a[l+1]-a[l])*(i-l):0);}
 const fmt$=v=>isNaN(v)?"–":"$"+Math.round(v).toLocaleString();
 const fmtP=v=>isNaN(v)?"–":v.toFixed(2)+"%";
-let chart=null;
+let chart=null, LAST=null;
 function refresh(){
   const wpct=+document.getElementById("wpct").value,
         idx=document.getElementById("idx").value,
@@ -113,6 +114,7 @@ function refresh(){
         metric=document.getElementById("metric").value;
   const isPct=metric==="irr", fmt=isPct?fmtP:fmt$;
   const R=simulate(wpct,idx,spread,yrs,metric);
+  LAST={R,wpct,idx,spread,yrs,metric};
   const label={end:"Ending balance ($)",endreal:"Ending balance (start-month real $)",irr:"Annualized money-weighted return (%)",minbal:"Lowest balance on path ($)"}[metric];
   const idxLabel=idx==="cpi"?("CPI"+(spread?`+${spread}%`:"-linked")):"fixed $";
   document.getElementById("chartTitle").textContent=`${label} by cohort start — ${wpct}% /yr ${idxLabel}, ${yrs}-year horizon (${R.starts.length} cohorts)`;
@@ -136,5 +138,23 @@ function refresh(){
   document.getElementById("tbl").innerHTML=h;
 }
 for(const id of["wpct","idx","spread","yrs","metric"])document.getElementById(id).addEventListener("change",refresh);
+document.getElementById("dlcsv").addEventListener("click",()=>{
+  if(!LAST)return;
+  const {R,wpct,idx,spread,yrs,metric}=LAST;
+  const mcol={end:"ending_balance",endreal:"ending_balance_real",irr:"irr_pct",minbal:"min_balance"}[metric];
+  const heads=["cohort_start"];
+  for(const n of D.names){const t=n.replace(/[^A-Za-z0-9]+/g,"_");heads.push(t+"_"+mcol,t+"_depleted");}
+  const lines=[heads.join(",")];
+  for(let i=0;i<R.starts.length;i++){
+    const row=[R.starts[i]];
+    for(let p=0;p<3;p++){const v=R.out[p][i];row.push(isNaN(v)?"":(metric==="irr"?v.toFixed(4):Math.round(v)),R.depl[p][i]);}
+    lines.push(row.join(","));}
+  const meta=`# gold-6040 withdrawal simulator export,withdrawal_pct=${wpct},indexation=${idx},cpi_spread_pct=${spread},horizon_years=${yrs},metric=${metric}`;
+  const blob=new Blob([meta+"\n"+lines.join("\n")],{type:"text/csv"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=`gold6040_cohorts_${wpct}pct_${idx}${spread?`+${spread}`:""}_${yrs}y_${metric}.csv`;
+  a.click(); URL.revokeObjectURL(a.href);
+});
 refresh();
 </script></body></html>
