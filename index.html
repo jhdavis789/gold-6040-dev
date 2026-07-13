@@ -144,13 +144,15 @@ document.getElementById("dlcsv").addEventListener("click",()=>{
   const mcol={end:"ending_balance",endreal:"ending_balance_real",irr:"irr_pct",minbal:"min_balance"}[metric];
   const heads=["cohort_start"];
   for(const n of D.names){const t=n.replace(/[^A-Za-z0-9]+/g,"_");heads.push(t+"_"+mcol,t+"_depleted");}
+  heads.push("withdrawal_pct","indexation","cpi_spread_pct","horizon_years");
+  const settings=[wpct,idx,spread,yrs].join(",");
   const lines=[heads.join(",")];
   for(let i=0;i<R.starts.length;i++){
     const row=[R.starts[i]];
     for(let p=0;p<3;p++){const v=R.out[p][i];row.push(isNaN(v)?"":(metric==="irr"?v.toFixed(4):Math.round(v)),R.depl[p][i]);}
+    row.push(settings);
     lines.push(row.join(","));}
-  const meta=`# gold-6040 withdrawal simulator export,withdrawal_pct=${wpct},indexation=${idx},cpi_spread_pct=${spread},horizon_years=${yrs},metric=${metric}`;
-  const blob=new Blob([meta+"\n"+lines.join("\n")],{type:"text/csv"});
+  const blob=new Blob([lines.join("\n")],{type:"text/csv"});
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
   a.download=`gold6040_cohorts_${wpct}pct_${idx}${spread?`+${spread}`:""}_${yrs}y_${metric}.csv`;
